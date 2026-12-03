@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block Drop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #0d1017; color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    .layout {
+      height: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px;
+    }
+    .stage {
+      position: relative;
+      height: min(560px, 88vh);
+      aspect-ratio: 1 / 2;
+      background: #121620;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .panel {
+      width: 156px; display: flex; flex-direction: column; gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .box {
+      background: #161a23; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 12px;
+    }
+    .label { font-size: 11px; color: #a1a1aa; margin-bottom: 4px; }
+    .val { font-size: 20px; font-weight: 700; }
+    #nextCanvas { width: 100%; height: 84px; display: block; margin-top: 6px; }
+    button {
+      width: 100%; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #232836; color: #f4f4f5; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #2f3648; }
+    button.primary { background: #ff5a1f; border-color: #ff5a1f; color: #fff; }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(13,16,23,0.86);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 18px; gap: 10px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 22px; }
+    .overlay p { font-size: 12px; color: #a1a1aa; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="stage">
+      <canvas id="board" width="240" height="480"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">Block Drop</h2>
+        <p id="ovSub">Left/Right to move, Up to rotate, Space to hard drop.</p>
+        <button class="primary" id="startBtn" type="button">Start Game</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="box"><div class="label">Score</div><div class="val" id="score">0</div></div>
+      <div class="box"><div class="label">Lines</div><div class="val" id="lines">0</div></div>
+      <div class="box"><div class="label">Level</div><div class="val" id="level">1</div></div>
+      <div class="box"><div class="label">Next</div><canvas id="nextCanvas" width="120" height="84"></canvas></div>
+      <button id="pauseBtn" type="button">Pause</button>
+      <button id="restartBtn" type="button">Restart</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const nCanvas = document.getElementById('nextCanvas');
+    const nCtx = nCanvas.getContext('2d');
+    const COLS = 10, ROWS = 20, SZ = 24;
+    const COLORS = [null, '#0ea5e9', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444', '#3b82f6', '#ff5a1f'];
+    const SHAPES = [
+      null,
+      [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+      [[2,2],[2,2]],
+      [[0,3,0],[3,3,3],[0,0,0]],
+      [[0,4,4],[4,4,0],[0,0,0]],
+      [[5,5,0],[0,5,5],[0,0,0]],
+      [[6,0,0],[6,6,6],[0,0,0]],
+      [[0,0,7],[7,7,7],[0,0,0]]
+    ];
+
+    let arena, player, nextType, score, lines, level, dropCounter, lastTime, dropInterval, running = false, paused = false;
+    const overlay = document.getElementById('overlay');
+    const ovTitle = document.getElementById('ovTitle');
+    const ovSub = document.getElementById('ovSub');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    function createMatrix(w, h) { return Array.from({ length: h }, () => Array(w).fill(0)); }
+    function randType() { return 1 + Math.floor(Math.random() * 7); }
+
+    function collide(ar, pl) {
+      const m = pl.matrix, o = pl.pos;
+      for (let y = 0; y < m.length; y++) {
+        for (let x = 0; x < m[y].length; x++) {
+          if (m[y][x] !== 0 && (ar[y + o.y] && ar[y + o.y][x + o.x]) !== 0) return true;
+        }
+      }
+      return false;
+    }
+
+    function merge(ar, pl) {
+      pl.matrix.forEach((row, y) => row.forEach((val, x) => {
+        if (val !== 0) ar[y + pl.pos.y][x + pl.pos.x] = val;
+      }));
+    }
+
+    function rotate(m) {
+      const n = m.length;
+      return m.map((row, y) => row.map((_, x) => m[n - 1 - x][y]));
+    }
+
+    function spawn() {
+      const t = nextType || randType();
+      nextType = randType();
+      player = {
+        pos: { x: 3, y: 0 },
+        matrix: SHAPES[t].map(r => [...r])
+      };
+      drawNext();
+      if (collide(arena, player)) {
+        running = false;
+        ovTitle.textContent = 'Game Over';
+        ovSub.textContent = `Score: ${score} · Lines: ${lines}`;
+        startBtn.textContent = 'Play Again';
+        overlay.classList.remove('hidden');
+      }
+    }
+
+    function sweep() {
+      let cleared = 0;
+      outer: for (let y = ROWS - 1; y >= 0; y--) {
+        for (let x = 0; x < COLS; x++) if (arena[y][x] === 0) continue outer;
+        arena.splice(y, 1);
+        arena.unshift(Array(COLS).fill(0));
+        cleared++; y++;
+      }
+      if (cleared > 0) {
+        score += [0, 100, 300, 500, 800][cleared] * level;
+        lines += cleared;
+        level = 1 + Math.floor(lines / 8);
+        dropInterval = Math.max(110, 720 - (level - 1) * 55);
+        updateHUD();
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('lines').textContent = lines;
+      document.getElementById('level').textContent = level;
+    }
+
+    function drawNext() {
+      nCtx.fillStyle = '#161a23';
+      nCtx.fillRect(0, 0, nCanvas.width, nCanvas.height);
+      const m = SHAPES[nextType];
+      const box = 18;
+      const ox = (nCanvas.width - m[0].length * box) / 2;
+      const oy = (nCanvas.height - m.length * box) / 2;
+      m.forEach((row, y) => row.forEach((v, x) => {
+        if (v) {
+          nCtx.fillStyle = COLORS[v];
+          nCtx.fillRect(ox + x * box + 1, oy + y * box + 1, box - 2, box - 2);
+        }
+      }));
+    }
+
+    function draw() {
+      ctx.fillStyle = '#121620';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      for (let x = 1; x < COLS; x++) {
+        ctx.beginPath(); ctx.moveTo(x * SZ, 0); ctx.lineTo(x * SZ, canvas.height); ctx.stroke();
+      }
+      for (let y = 1; y < ROWS; y++) {
+        ctx.beginPath(); ctx.moveTo(0, y * SZ); ctx.lineTo(canvas.width, y * SZ); ctx.stroke();
+      }
+      arena.forEach((row, y) => row.forEach((v, x) => {
+        if (v) {
+          ctx.fillStyle = COLORS[v];
+          ctx.fillRect(x * SZ + 1, y * SZ + 1, SZ - 2, SZ - 2);
+        }
+      }));
+      if (player) {
+        // Ghost piece
+        let gy = player.pos.y;
+        while (!collide(arena, { pos: { x: player.pos.x, y: gy + 1 }, matrix: player.matrix })) gy++;
+        player.matrix.forEach((row, y) => row.forEach((v, x) => {
+          if (v) {
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.fillRect((player.pos.x + x) * SZ + 1, (gy + y) * SZ + 1, SZ - 2, SZ - 2);
+            ctx.fillStyle = COLORS[v];
+            ctx.fillRect((player.pos.x + x) * SZ + 1, (player.pos.y + y) * SZ + 1, SZ - 2, SZ - 2);
+          }
+        }));
+      }
+    }
+
+    function drop() {
+      player.pos.y++;
+      if (collide(arena, player)) {
+        player.pos.y--;
+        merge(arena, player);
+        sweep();
+        spawn();
+      }
+      dropCounter = 0;
+    }
+
+    function hardDrop() {
+      while (!collide(arena, player)) player.pos.y++;
+      player.pos.y--;
+      merge(arena, player);
+      score += 12;
+      updateHUD();
+      sweep();
+      spawn();
+      dropCounter = 0;
+    }
+
+    function loop(time = 0) {
+      if (!running) return;
+      const dt = time - lastTime;
+      lastTime = time;
+      if (!paused) {
+        dropCounter += dt;
+        if (dropCounter > dropInterval) drop();
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function startGame() {
+      arena = createMatrix(COLS, ROWS);
+      score = 0; lines = 0; level = 1; dropInterval = 720; dropCounter = 0; paused = false;
+      nextType = randType();
+      updateHUD();
+      pauseBtn.textContent = 'Pause';
+      spawn();
+      running = true;
+      overlay.classList.add('hidden');
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key)) e.preventDefault();
+      if (!running || paused) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') {
+        player.pos.x--; if (collide(arena, player)) player.pos.x++;
+      } else if (e.key === 'ArrowRight' || e.key === 'd') {
+        player.pos.x++; if (collide(arena, player)) player.pos.x--;
+      } else if (e.key === 'ArrowDown' || e.key === 's') {
+        drop();
+      } else if (e.key === 'ArrowUp' || e.key === 'w') {
+        const old = player.matrix;
+        player.matrix = rotate(player.matrix);
+        if (collide(arena, player)) player.matrix = old;
+      } else if (e.key === ' ') {
+        hardDrop();
+      }
+      draw();
+    });
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+    pauseBtn.addEventListener('click', () => {
+      if (!running) return;
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+
+    arena = createMatrix(COLS, ROWS);
+    draw();
+  </script>
+</body>
+</html>

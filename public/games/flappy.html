@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Hopper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #0d1017; color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    .shell {
+      height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 14px; gap: 12px;
+    }
+    .hud {
+      width: 100%; max-width: 480px; display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: #161a23; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; font-variant-numeric: tabular-nums;
+    }
+    .stats { display: flex; gap: 18px; font-size: 13px; color: #a1a1aa; }
+    .stats strong { color: #f4f4f5; margin-left: 4px; }
+    button.primary {
+      background: #ff5a1f; border: none; color: #fff; border-radius: 8px;
+      padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .stage {
+      position: relative; width: min(480px, 100%); aspect-ratio: 4 / 5; max-height: 78vh;
+      background: #121620; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; overflow: hidden; cursor: pointer;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(13,16,23,0.78);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 10px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 26px; }
+    .overlay p { font-size: 13px; color: #a1a1aa; max-width: 260px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hud">
+      <div class="stats">
+        <span>Score <strong id="score">0</strong></span>
+        <span>Best <strong id="best">0</strong></span>
+      </div>
+      <span style="font-size:12px;color:#71717a;">Space or Click to flap</span>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" width="400" height="500"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">Sky Hopper</h2>
+        <p id="ovSub">Tap, click, or press Space to boost your glider through the skyline pillars.</p>
+        <button class="primary" id="startBtn" type="button">Launch Glider</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const ovTitle = document.getElementById('ovTitle');
+    const ovSub = document.getElementById('ovSub');
+    const startBtn = document.getElementById('startBtn');
+    const stage = document.getElementById('stage');
+
+    let best = Number(localStorage.getItem('av_hopper_best') || 0);
+    bestEl.textContent = best;
+
+    let bird, pipes, frame, score, running = false;
+
+    function reset() {
+      bird = { x: 110, y: 240, vy: 0, r: 12 };
+      pipes = [];
+      frame = 0;
+      score = 0;
+      scoreEl.textContent = '0';
+    }
+
+    function flap() {
+      if (!running) return;
+      bird.vy = -6.6;
+    }
+
+    function startGame() {
+      reset();
+      running = true;
+      overlay.classList.add('hidden');
+      flap();
+      requestAnimationFrame(loop);
+    }
+
+    function die() {
+      running = false;
+      if (score > best) {
+        best = score;
+        localStorage.setItem('av_hopper_best', String(best));
+        bestEl.textContent = best;
+      }
+      ovTitle.textContent = 'Flight Ended';
+      ovSub.textContent = `Score: ${score} · Best: ${best}`;
+      startBtn.textContent = 'Fly Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      bird.vy += 0.34;
+      bird.y += bird.vy;
+
+      if (frame % 95 === 0) {
+        const gap = 128;
+        const top = 60 + Math.random() * (canvas.height - gap - 140);
+        pipes.push({ x: canvas.width + 20, w: 54, top, gap, passed: false });
+      }
+
+      pipes.forEach(p => {
+        p.x -= 2.6;
+        if (!p.passed && p.x + p.w < bird.x) {
+          p.passed = true;
+          score++;
+          scoreEl.textContent = score;
+        }
+      });
+      pipes = pipes.filter(p => p.x + p.w > -20);
+
+      if (bird.y - bird.r < 0 || bird.y + bird.r > canvas.height) return die();
+      for (const p of pipes) {
+        if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + p.w) {
+          if (bird.y - bird.r < p.top || bird.y + bird.r > p.top + p.gap) return die();
+        }
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Skyline horizon silhouettes
+      ctx.fillStyle = 'rgba(255,90,31,0.12)';
+      ctx.beginPath();
+      ctx.arc(310, 420, 90, 0, Math.PI * 2);
+      ctx.fill();
+
+      pipes.forEach(p => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(p.x, 0, p.w, p.top);
+        ctx.fillRect(p.x, p.top + p.gap, p.w, canvas.height - (p.top + p.gap));
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(p.x - 3, p.top - 12, p.w + 6, 12);
+        ctx.fillRect(p.x - 3, p.top + p.gap, p.w + 6, 12);
+      });
+
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      ctx.rotate(Math.max(-0.45, Math.min(0.65, bird.vy * 0.06)));
+      ctx.fillStyle = '#ff5a1f';
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.lineTo(-12, -10);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-12, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!running) startGame();
+        else flap();
+      }
+    });
+    stage.addEventListener('mousedown', (e) => {
+      if (e.target === startBtn) return;
+      if (running) flap();
+    });
+    startBtn.addEventListener('click', startGame);
+
+    reset();
+    draw();
+  </script>
+</body>
+</html>

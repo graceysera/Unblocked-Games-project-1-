@@ -1,0 +1,101 @@
+[
+  {
+    "id": "vice-streets-6",
+    "title": "Vice Streets 6",
+    "category": "Action",
+    "description": "3D open-world coastal city with articulated humans, skyscrapers, hijackable sports cars, contracts, and police chases.",
+    "controls": "WASD move/drive · F enter/exit car · Click shoot · Q/E camera",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_vice_streets_1796258698890.jpg",
+    "featured": true,
+    "iframe": "<iframe src=\"/games/vice-streets.html\" title=\"Vice Streets 6\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "grid-snake",
+    "title": "Grid Snake",
+    "category": "Arcade",
+    "description": "Steer the growing vector snake across the grid, collect energy orbs, and avoid colliding with walls or your own tail.",
+    "controls": "Arrow keys or WASD · Space to pause",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_snake_arcade_1796258269845.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/snake.html\" title=\"Grid Snake\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "2048-slide",
+    "title": "2048 Slide",
+    "category": "Puzzle",
+    "description": "Slide numbered tiles in four directions to merge matching powers of two until you forge the 2048 tile.",
+    "controls": "Arrow keys, WASD, or swipe",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_2048_tiles_1796258270401.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/2048.html\" title=\"2048 Slide\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "block-drop",
+    "title": "Block Drop",
+    "category": "Arcade",
+    "description": "Rotate and place falling polyominoes to clear complete horizontal lines as drop speed steadily climbs.",
+    "controls": "Arrows move/rotate · Space hard drop",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_block_drop_1796258271205.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/tetris.html\" title=\"Block Drop\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "mine-grid",
+    "title": "Mine Grid",
+    "category": "Puzzle",
+    "description": "Deduce hidden mine coordinates from adjacent numeric clues and flag every hazard without detonating the board.",
+    "controls": "Left click reveal · Right click flag",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_mine_grid_1796258271660.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/minesweeper.html\" title=\"Mine Grid\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "brick-breaker",
+    "title": "Brick Breaker",
+    "category": "Action",
+    "description": "Deflect the kinetic ball with your paddle to shatter multi-tiered brick formations across escalating stages.",
+    "controls": "Mouse or Left/Right arrows · Space launch",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_brick_breaker_1796258271963.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/breakout.html\" title=\"Brick Breaker\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "sky-hopper",
+    "title": "Sky Hopper",
+    "category": "Action",
+    "description": "Thread a nimble paper glider through narrow twilight skyline gaps with crisp, single-input altitude bursts.",
+    "controls": "Space, Up arrow, or click to boost",
+    "players": "1 Player",
+    "thumbnail": "/src/assets/images/cover_sky_hopper_1796258272258.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/flappy.html\" title=\"Sky Hopper\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "tactical-xo",
+    "title": "Tactical XO",
+    "category": "Classic",
+    "description": "Challenge an adaptive minimax opponent or face a friend locally in fast best-of-rounds 3x3 strategy.",
+    "controls": "Click or tap any open cell",
+    "players": "1–2 Players",
+    "thumbnail": "svg:xo",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/tic-tac-toe.html\" title=\"Tactical XO\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "table-pong",
+    "title": "Table Pong",
+    "category": "Classic",
+    "description": "Outpace a reactive paddle rival in fast 60fps rally duels where edge hits bend return angles.",
+    "controls": "Mouse, W/S, or Up/Down arrows",
+    "players": "1–2 Players",
+    "thumbnail": "svg:pong",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/pong.html\" title=\"Table Pong\" allow=\"fullscreen\" allowfullscreen></iframe>"
+  }
+]

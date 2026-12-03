@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mine Grid</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #0d1017; color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden; user-select: none;
+    }
+    .shell {
+      height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 14px; gap: 12px;
+    }
+    .hud {
+      width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 14px; background: #161a23;
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      font-variant-numeric: tabular-nums; font-size: 13px;
+    }
+    .stats { display: flex; gap: 14px; color: #a1a1aa; }
+    .stats strong { color: #f4f4f5; margin-left: 4px; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: #232836; color: #f4f4f5; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.active { background: #ff5a1f; border-color: #ff5a1f; color: #fff; }
+    .grid {
+      display: grid; gap: 3px; padding: 10px; background: #161a23;
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    }
+    .cell {
+      width: 34px; height: 34px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.07);
+      background: #242b3a; color: #f4f4f5; font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .cell:hover:not(.open) { background: #2f384c; }
+    .cell.open { background: #11151e; border-color: rgba(255,255,255,0.04); cursor: default; }
+    .cell.mine { background: #dc2626; color: #fff; }
+    .cell.flag { color: #ff5a1f; }
+    .n1 { color: #38bdf8; } .n2 { color: #34d399; } .n3 { color: #fb923c; }
+    .n4 { color: #a78bfa; } .n5 { color: #f87171; } .n6 { color: #2dd4bf; }
+    .banner { font-size: 13px; font-weight: 600; min-height: 20px; color: #a1a1aa; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hud">
+      <div class="stats">
+        <span>Mines <strong id="minesLeft">10</strong></span>
+        <span>Time <strong id="timer">0s</strong></span>
+      </div>
+      <div class="controls">
+        <button id="flagModeBtn" type="button">Flag Mode: Off</button>
+        <button id="easyBtn" class="active" type="button">9×9</button>
+        <button id="medBtn" type="button">12×12</button>
+        <button id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="banner" id="banner">Left-click to reveal · Right-click to flag</div>
+  </div>
+  <script>
+    const gridEl = document.getElementById('grid');
+    const minesEl = document.getElementById('minesLeft');
+    const timerEl = document.getElementById('timer');
+    const bannerEl = document.getElementById('banner');
+    const flagModeBtn = document.getElementById('flagModeBtn');
+    const easyBtn = document.getElementById('easyBtn');
+    const medBtn = document.getElementById('medBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let size = 9, totalMines = 10, board = [], firstClick = true, over = false, flagMode = false, seconds = 0, interval = null;
+
+    function init() {
+      clearInterval(interval);
+      seconds = 0; timerEl.textContent = '0s';
+      firstClick = true; over = false;
+      minesEl.textContent = totalMines;
+      bannerEl.textContent = 'Left-click to reveal · Right-click to flag';
+      board = Array.from({ length: size }, (_, r) =>
+        Array.from({ length: size }, (_, c) => ({ r, c, mine: false, open: false, flag: false, count: 0 }))
+      );
+      gridEl.style.gridTemplateColumns = `repeat(${size}, ${size > 10 ? 28 : 36}px)`;
+      render();
+    }
+
+    function placeMines(sr, sc) {
+      let placed = 0;
+      while (placed < totalMines) {
+        const r = Math.floor(Math.random() * size);
+        const c = Math.floor(Math.random() * size);
+        if ((Math.abs(r - sr) <= 1 && Math.abs(c - sc) <= 1) || board[r][c].mine) continue;
+        board[r][c].mine = true;
+        placed++;
+      }
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          let n = 0;
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nc >= 0 && nr < size && nc < size && board[nr][nc].mine) n++;
+          }
+          board[r][c].count = n;
+        }
+      }
+      interval = setInterval(() => {
+        seconds++;
+        timerEl.textContent = seconds + 's';
+      }, 1000);
+    }
+
+    function reveal(r, c) {
+      if (over) return;
+      const cell = board[r][c];
+      if (cell.open || cell.flag) return;
+      if (firstClick) {
+        firstClick = false;
+        placeMines(r, c);
+      }
+      cell.open = true;
+      if (cell.mine) {
+        over = true;
+        clearInterval(interval);
+        board.flat().forEach(x => { if (x.mine) x.open = true; });
+        bannerEl.textContent = 'Detonated! Press Reset to play again.';
+        render();
+        return;
+      }
+      if (cell.count === 0) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nc >= 0 && nr < size && nc < size) reveal(nr, nc);
+        }
+      }
+      checkWin();
+      render();
+    }
+
+    function toggleFlag(r, c) {
+      if (over || board[r][c].open) return;
+      board[r][c].flag = !board[r][c].flag;
+      const flags = board.flat().filter(x => x.flag).length;
+      minesEl.textContent = totalMines - flags;
+      render();
+    }
+
+    function checkWin() {
+      const unopenedSafe = board.flat().some(x => !x.mine && !x.open);
+      if (!unopenedSafe) {
+        over = true;
+        clearInterval(interval);
+        bannerEl.textContent = `Board cleared in ${seconds}s!`;
+      }
+    }
+
+    function render() {
+      gridEl.innerHTML = '';
+      const cellPx = size > 10 ? 28 : 36;
+      board.flat().forEach(cell => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cell' + (cell.open ? ' open' : '') + (cell.open && cell.mine ? ' mine' : '') + (!cell.open && cell.flag ? ' flag' : '');
+        btn.style.width = cellPx + 'px';
+        btn.style.height = cellPx + 'px';
+        if (cell.open) {
+          if (cell.mine) btn.textContent = '✕';
+          else if (cell.count > 0) {
+            btn.textContent = cell.count;
+            btn.classList.add('n' + cell.count);
+          }
+        } else if (cell.flag) {
+          btn.textContent = '⚑';
+        }
+        btn.addEventListener('click', () => flagMode ? toggleFlag(cell.r, cell.c) : reveal(cell.r, cell.c));
+        btn.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleFlag(cell.r, cell.c); });
+        gridEl.appendChild(btn);
+      });
+    }
+
+    flagModeBtn.addEventListener('click', () => {
+      flagMode = !flagMode;
+      flagModeBtn.textContent = flagMode ? 'Flag Mode: On' : 'Flag Mode: Off';
+      flagModeBtn.classList.toggle('active', flagMode);
+    });
+    easyBtn.addEventListener('click', () => {
+      size = 9; totalMines = 10;
+      easyBtn.classList.add('active'); medBtn.classList.remove('active');
+      init();
+    });
+    medBtn.addEventListener('click', () => {
+      size = 12; totalMines = 22;
+      medBtn.classList.add('active'); easyBtn.classList.remove('active');
+      init();
+    });
+    resetBtn.addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vice Streets 6 — 3D Open World</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141926;
+      color: #f4f4f5;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud-card {
+      background: rgba(13, 16, 23, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-top-left {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 280px;
+    }
+    .mission-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f59e0b;
+    }
+    .mission-text {
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 2px;
+      color: #f4f4f5;
+    }
+    .hud-top-right {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      pointer-events: none;
+      min-width: 190px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .cash-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #10b981;
+    }
+    .stars {
+      font-size: 15px;
+      letter-spacing: 2px;
+      color: #52525b;
+    }
+    .stars .lit { color: #f59e0b; }
+    .hp-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: #ff5a1f;
+      transition: width 0.12s ease;
+    }
+    .minimap-wrap {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 10;
+      pointer-events: none;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(13, 16, 23, 0.9);
+    }
+    #minimap {
+      display: block;
+      width: 152px;
+      height: 114px;
+    }
+    .prompt-banner {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(13, 16, 23, 0.92);
+      border: 1px solid rgba(255, 90, 31, 0.7);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .prompt-banner.hidden { display: none; }
+    .dock-wrapper {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: min(740px, 92vw);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dock-wrapper.is-collapsed {
+      transform: translate(-50%, calc(100% - 30px));
+    }
+    .dock-toggle {
+      background: rgba(13, 16, 23, 0.9);
+      color: #d4d4d8;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dock-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(13, 16, 23, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .vehicle-readout {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f4f4f5;
+      white-space: nowrap;
+      padding-right: 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    button.ctrl {
+      background: #232836;
+      color: #f4f4f5;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.ctrl:hover { background: #2f3649; }
+    button.primary {
+      background: #ff5a1f;
+      border: none;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 11px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.primary:hover { background: #e84e15; }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(11, 14, 21, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      gap: 14px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .overlay p {
+      max-width: 460px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #d4d4d8;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(160px, 1fr));
+      gap: 8px 18px;
+      background: #161a24;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 12px;
+      text-align: left;
+      color: #a1a1aa;
+    }
+    .controls-grid strong { color: #f4f4f5; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="Vice Streets 6 3D Viewport"></canvas>
+
+  <div class="hud-top-left hud-card">
+    <div class="mission-kicker">Active Contract</div>
+    <div class="mission-text" id="contractDesc">Loading Leonida Streets...</div>
+  </div>
+
+  <div class="hud-top-right hud-card">
+    <div class="stat-row">
+      <span class="cash-val" id="cashEl">$250</span>
+      <span class="stars" id="starsEl" aria-label="Wanted level">★★★★★</span>
+    </div>
+    <div class="stat-row" style="font-size:12px;color:#a1a1aa;">
+      <span>HP <strong id="hpText" style="color:#f4f4f5;">100%</strong></span>
+      <span>Contracts <strong id="contractsEl" style="color:#f4f4f5;">0</strong></span>
+    </div>
+    <div class="hp-track"><div class="hp-fill" id="hpFill"></div></div>
+  </div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimap" width="152" height="114"></canvas>
+  </div>
+
+  <div class="prompt-banner hidden" id="promptBanner">Press F to hijack vehicle</div>
+
+  <div class="dock-wrapper" id="bottomDock">
+    <button type="button" class="dock-toggle" id="dockToggleBtn">▾ Hide Controls</button>
+    <div class="dock-bar">
+      <span class="vehicle-readout" id="vehicleEl">On Foot · 0 MPH</span>
+      <button type="button" class="ctrl" id="camBtn">Cam: Chase</button>
+      <button type="button" class="ctrl" id="audioBtn">Sound: On</button>
+      <button type="button" class="ctrl" id="pauseBtn">Pause</button>
+      <button type="button" class="ctrl" id="restartBtn">Restart</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <h1 id="ovTitle">Vice Streets 6 — 3D</h1>
+    <p id="ovSub">Explore a 3D coastal city with articulated pedestrians, skyscrapers, Ocean Drive palms, hijackable sports cars, contracts, and police chases.</p>
+    <div class="controls-grid">
+      <div><strong>WASD / Arrows</strong> Run or Drive</div>
+      <div><strong>F</strong> Enter / Exit Any Vehicle</div>
+      <div><strong>Mouse + Click</strong> Aim & Fire (On Foot)</div>
+      <div><strong>Q / E</strong> Rotate Camera · <strong>Shift</strong> Sprint</div>
+    </div>
+    <button type="button" class="primary" id="startBtn">Enter Vice Streets</button>
+  </div>
+
+  <div class="overlay hidden" id="webglFallback">
+    <h1>WebGL Unavailable</h1>
+    <p>This 3D city requires WebGL graphics support. Enable hardware acceleration or try reloading the frame.</p>
+  </div>
+
+  <script type="module" src="/src/vice-streets.js"></script>
+</body>
+</html>
